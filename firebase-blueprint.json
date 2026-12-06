@@ -1,0 +1,114 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private player profile and language preference for Urban Sprout.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Account email address.",
+          "maxLength": 254
+        },
+        "language": {
+          "type": "string",
+          "enum": ["es", "en"],
+          "description": "Preferred UI language."
+        },
+        "termsAccepted": {
+          "type": "boolean",
+          "description": "Whether the player accepted the terms on sign-up."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["ownerId", "email", "language", "termsAccepted", "createdAt", "updatedAt"]
+    },
+    "GreenhouseSave": {
+      "title": "GreenhouseSave",
+      "description": "Player greenhouse state synchronized to Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the save owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "money": { "type": "number" },
+        "goalCount": { "type": "number" },
+        "waterLevel": { "type": "number" },
+        "maxWater": { "type": "number" },
+        "seeds": { "type": "object" },
+        "fertilizerCount": { "type": "number" },
+        "harvestedBasket": { "type": "array" },
+        "basketPacked": { "type": "boolean" },
+        "selectedCrop": {
+          "type": "string",
+          "enum": ["lettuce", "herb", "tomato", "strawberry"]
+        },
+        "upgrades": { "type": "object" },
+        "orders": { "type": "array" },
+        "nextOrderId": { "type": "number" },
+        "dayStats": { "type": "object" },
+        "plots": { "type": "array" },
+        "playerPos": { "type": "object" },
+        "playerYaw": { "type": "number" },
+        "playerPitch": { "type": "number" },
+        "tutorialStep": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "money",
+        "goalCount",
+        "waterLevel",
+        "maxWater",
+        "seeds",
+        "fertilizerCount",
+        "harvestedBasket",
+        "basketPacked",
+        "selectedCrop",
+        "upgrades",
+        "orders",
+        "nextOrderId",
+        "dayStats",
+        "plots",
+        "playerPos",
+        "playerYaw",
+        "playerPitch",
+        "tutorialStep",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/greenhouseSaves/{saveId}": {
+      "schema": { "$ref": "#/entities/GreenhouseSave" },
+      "description": "Cloud greenhouse save state owned by the user."
+    }
+  }
+}

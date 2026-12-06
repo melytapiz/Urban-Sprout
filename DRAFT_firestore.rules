@@ -1,0 +1,145 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'language', 'termsAccepted', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'language', 'termsAccepted', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.email is string
+        && data.email.size() <= 254
+        && data.language is string
+        && data.language in ['es', 'en']
+        && data.termsAccepted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGreenhouseSave(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'money', 'goalCount', 'waterLevel', 'maxWater',
+          'seeds', 'fertilizerCount', 'harvestedBasket', 'basketPacked',
+          'selectedCrop', 'upgrades', 'orders', 'nextOrderId',
+          'dayStats', 'plots', 'playerPos', 'playerYaw', 'playerPitch',
+          'tutorialStep', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'money', 'goalCount', 'waterLevel', 'maxWater',
+          'seeds', 'fertilizerCount', 'harvestedBasket', 'basketPacked',
+          'selectedCrop', 'upgrades', 'orders', 'nextOrderId',
+          'dayStats', 'plots', 'playerPos', 'playerYaw', 'playerPitch',
+          'tutorialStep', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.money is number && data.money >= 0 && data.money <= 100000000
+        && data.goalCount is number && data.goalCount >= 0 && data.goalCount <= 100000
+        && data.waterLevel is number && data.waterLevel >= 0 && data.waterLevel <= 10000
+        && data.maxWater is number && data.maxWater >= 1 && data.maxWater <= 10000
+        && data.seeds is map && data.seeds.keys().size() <= 8
+        && data.fertilizerCount is number && data.fertilizerCount >= 0 && data.fertilizerCount <= 100000
+        && data.harvestedBasket is list && data.harvestedBasket.size() <= 40
+        && (data.harvestedBasket.size() == 0 || data.harvestedBasket[0] is map)
+        && data.basketPacked is bool
+        && data.selectedCrop is string
+        && data.selectedCrop in ['lettuce', 'herb', 'tomato', 'strawberry']
+        && data.upgrades is map && data.upgrades.keys().size() <= 16
+        && data.orders is list && data.orders.size() <= 5
+        && (data.orders.size() == 0 || data.orders[0] is map)
+        && data.nextOrderId is number && data.nextOrderId >= 1 && data.nextOrderId <= 1000000
+        && data.dayStats is map && data.dayStats.keys().size() <= 10
+        && data.plots is list && data.plots.size() <= 16
+        && (data.plots.size() == 0 || data.plots[0] is map)
+        && data.playerPos is map && data.playerPos.keys().hasAll(['x', 'z']) && data.playerPos.keys().hasOnly(['x', 'z'])
+        && data.playerPos.x is number && data.playerPos.z is number
+        && data.playerYaw is number
+        && data.playerPitch is number
+        && data.tutorialStep is number && data.tutorialStep >= 0 && data.tutorialStep <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['language', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'language', 'termsAccepted', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      match /greenhouseSaves/{saveId} {
+        allow get: if isValidId(userId) && isValidId(saveId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(saveId)
+          && saveId == 'main'
+          && isOwner(userId)
+          && isValidGreenhouseSave(incoming(), userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(saveId)
+          && saveId == 'main'
+          && isOwner(userId)
+          && isValidGreenhouseSave(incoming(), userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'money', 'goalCount', 'waterLevel', 'maxWater',
+            'seeds', 'fertilizerCount', 'harvestedBasket', 'basketPacked',
+            'selectedCrop', 'upgrades', 'orders', 'nextOrderId',
+            'dayStats', 'plots', 'playerPos', 'playerYaw', 'playerPitch',
+            'tutorialStep', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(saveId) && isOwner(userId);
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Urban Sprout: Greenhouse Simulator",
+  "description": "Un videojuego de simulación de invernadero urbano en 3D en primera persona con controles híbridos para PC y móvil.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
